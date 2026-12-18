@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Publishing to GitHub Packages (`https://maven.pkg.github.com/juooy/juooy-ads`). Pushing a tag `vX.Y.Z.W` runs `.github/workflows/publish.yml`, which checks that CHANGELOG.md has a `## [X.Y.Z.W]` section, runs the Android unit tests and publishes `com.juooy:ads`, `ads-android` and `ads-android-debug` at that version. iOS is not published. Consumers need a classic token with `read:packages`, even though the repo is public (see LIBRARY_REFERENCE.md, 설치)
+- The version can come from `-PjuooyAds.version=...`. Without it the build reads `ads/VERSION` as before, and falls back to `0.0.0-SNAPSHOT` when that file is missing
 - Android: Pangle mediation adapter (`com.google.ads.mediation:pangle:8.4.0.5.0`) for AdMob bidding, including native ads (Pangle KR / ROW). Consumers must add `maven("https://artifact.bytedance.com/repository/pangle/")` to `dependencyResolutionManagement.repositories`, or dependency resolution fails
 - The adapter raises `play-services-ads` on the runtime classpath from 25.0.0 to 25.5.0 (transitive)
 

@@ -4,6 +4,42 @@ KMP (Android + iOS) AdMob 래퍼. `commonMain`에서 공통 인터페이스로 �
 
 ---
 
+## 설치 (Android, GitHub Packages)
+
+버전 태그(`vX.Y.Z.W`)를 올리면 GitHub Actions가 그 버전을 GitHub Packages에 발행한다. 앱은 정확한 버전을 적어 받는다. 공개 저장소여도 GitHub Packages의 Maven 저장소는 내려받을 때 토큰이 필요하다(classic 토큰만 지원).
+
+1. 토큰: GitHub에서 classic 토큰을 `read:packages` 권한만으로 만들고, 저장소가 아닌 `~/.gradle/gradle.properties`에 넣는다.
+
+```properties
+gpr.user=<GitHub 사용자 이름>
+gpr.key=<read:packages 토큰>
+```
+
+2. `settings.gradle.kts`의 `dependencyResolutionManagement.repositories`에 추가하고, 기존 `includeBuild("../juooy-ads")` 블록은 지운다. Pangle 저장소는 그대로 둔다.
+
+```kotlin
+maven {
+    url = uri("https://maven.pkg.github.com/juooy/juooy-ads")
+    credentials {
+        username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GPR_USER")
+        password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GPR_KEY")
+    }
+    content { includeGroup("com.juooy") }
+}
+```
+
+3. 의존성: `kr.co.juooy:ads`(includeBuild 치환용 좌표)를 버전이 있는 좌표로 바꾼다.
+
+```kotlin
+implementation("com.juooy:ads-android:1.3.0.0")
+```
+
+4. 앱 CI: `GPR_USER` / `GPR_KEY`를 저장소 시크릿에서 환경 변수로 넘긴다. juooy-ads를 형제 폴더로 checkout 하던 단계는 지운다.
+
+juooy-ads 자체를 고치며 앱에서 바로 확인할 때만 로컬에서 `includeBuild`를 잠시 켠다. 커밋에는 넣지 않는다.
+
+---
+
 ## 핵심 타입
 
 ```kotlin
