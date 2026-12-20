@@ -6,7 +6,11 @@ plugins {
 }
 
 group = "com.juooy"
-version = file("VERSION").readText().trim()
+// Release builds: the publish workflow passes -PjuooyAds.version=<tag without "v">.
+// Local and composite builds (includeBuild) keep reading ads/VERSION, which stays gitignored.
+version = providers.gradleProperty("juooyAds.version").orNull?.trim()
+    ?: file("VERSION").takeIf { it.exists() }?.readText()?.trim()
+    ?: "0.0.0-SNAPSHOT"
 
 val buildIos = project.findProperty("build.ios")?.toString()?.toBoolean()
     ?: System.getProperty("os.name").contains("Mac", ignoreCase = true)
@@ -88,6 +92,21 @@ kotlin {
             dependencies {
                 implementation(kotlin("test-junit"))
                 implementation("junit:junit:4.13.2")
+            }
+        }
+    }
+}
+
+publishing {
+    repositories {
+        // GitHub Packages. Publishing runs in .github/workflows/publish.yml on a vX.Y.Z.W tag.
+        // Reading needs a token even for this public repo: consumers set gpr.user / gpr.key.
+        maven {
+            name = "GitHubPackages"
+            url = uri("https://maven.pkg.github.com/juooy/juooy-ads")
+            credentials {
+                username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
+                password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
             }
         }
     }
