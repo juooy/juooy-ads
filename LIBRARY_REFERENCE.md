@@ -151,6 +151,8 @@ adManager.initializeWithActivity(
 adManager.initializeWithPlatformContext(context = this, onReady = { })
 ```
 
+혼합 연령 대상 앱은 `initializeWithActivity`에 `UmpConsentStrategy(underAgeOfConsent = true)`를 전달해 동의 연령 미만 사용자에게 UMP 동의 양식을 표시하지 않도록 한다. 기본값은 `false`다. 광고 요청의 연령 설정은 광고 SDK에 별도로 적용한다.
+
 ### 배너 (Compose)
 
 ```kotlin

@@ -8,19 +8,15 @@ import com.google.android.ump.UserMessagingPlatform
 
 private const val TAG = "UmpConsentStrategy"
 
-class UmpConsentStrategy : ConsentStrategy {
+class UmpConsentStrategy(private val underAgeOfConsent: Boolean = false) : ConsentStrategy {
     override fun requestConsent(
         activity: Activity,
         onSuccess: () -> Unit,
         onFailure: () -> Unit
     ) {
         val consentInfo = UserMessagingPlatform.getConsentInformation(activity)
-        val params = ConsentRequestParameters.Builder()
-            .setTagForUnderAgeOfConsent(false)
-            .build()
-
         consentInfo.requestConsentInfoUpdate(
-            activity, params,
+            activity, requestParameters(),
             {
                 UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
                     if (formError != null) {
@@ -36,6 +32,11 @@ class UmpConsentStrategy : ConsentStrategy {
             }
         )
     }
+
+    internal fun requestParameters(): ConsentRequestParameters =
+        ConsentRequestParameters.Builder()
+            .setTagForUnderAgeOfConsent(underAgeOfConsent)
+            .build()
 }
 
 /**
