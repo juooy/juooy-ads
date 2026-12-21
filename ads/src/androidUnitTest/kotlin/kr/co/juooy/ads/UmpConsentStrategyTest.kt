@@ -8,6 +8,18 @@ import kotlin.test.assertTrue
 class UmpConsentStrategyTest {
 
     @Test
+    fun `default consent request keeps the existing age tag`() {
+        val params = UmpConsentStrategy().requestParameters()
+        assertFalse(params.isTagForUnderAgeOfConsent())
+    }
+
+    @Test
+    fun `underage consent request sends the underage tag`() {
+        val params = UmpConsentStrategy(underAgeOfConsent = true).requestParameters()
+        assertTrue(params.isTagForUnderAgeOfConsent())
+    }
+
+    @Test
     fun `allowed by UMP - initializes`() {
         assertTrue(canInitializeAds(canRequestAds = true, consentStatus = ConsentStatus.OBTAINED))
         assertTrue(canInitializeAds(canRequestAds = true, consentStatus = ConsentStatus.NOT_REQUIRED))
