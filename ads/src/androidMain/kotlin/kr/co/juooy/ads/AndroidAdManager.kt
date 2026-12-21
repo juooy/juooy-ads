@@ -74,11 +74,7 @@ class AndroidAdManager : kr.co.juooy.ads.AdManager {
 
     private fun initMobileAds(activity: Activity, cfg: AdConfig) {
         if (cfg.isTestMode) {
-            MobileAds.setRequestConfiguration(
-                RequestConfiguration.Builder()
-                    .setTestDeviceIds(listOf(AdRequest.DEVICE_ID_EMULATOR))
-                    .build()
-            )
+            MobileAds.setRequestConfiguration(withTestDevice(MobileAds.getRequestConfiguration()))
         }
         val weakActivity = WeakReference(activity)
         var timeoutJob: Job? = null
@@ -283,3 +279,13 @@ class AndroidAdManager : kr.co.juooy.ads.AdManager {
         initializeWithActivity(activity, onReady = onReady)
     }
 }
+
+/**
+ * Adds the emulator test device to the app's current request configuration. Building a new
+ * configuration instead would drop settings the app made before init, such as child-directed
+ * treatment, the under-age-of-consent tag and the max ad content rating.
+ */
+internal fun withTestDevice(current: RequestConfiguration): RequestConfiguration =
+    current.toBuilder()
+        .setTestDeviceIds((current.testDeviceIds + AdRequest.DEVICE_ID_EMULATOR).distinct())
+        .build()

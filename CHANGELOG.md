@@ -9,8 +9,10 @@ All notable changes to this project will be documented in this file.
 - The version can come from `-PjuooyAds.version=...`. Without it the build reads `ads/VERSION` as before, and falls back to `0.0.0-SNAPSHOT` when that file is missing
 - Android: Pangle mediation adapter (`com.google.ads.mediation:pangle:8.4.0.5.0`) for AdMob bidding, including native ads (Pangle KR / ROW). Consumers must add `maven("https://artifact.bytedance.com/repository/pangle/")` to `dependencyResolutionManagement.repositories`, or dependency resolution fails
 - The adapter raises `play-services-ads` on the runtime classpath from 25.0.0 to 25.5.0 (transitive)
+- `UmpConsentStrategy(underAgeOfConsent = true)` (Android) tags the UMP consent request as under the age of consent, so mixed-audience apps can skip the consent form for children. The default stays `false`, so apps that do not pass it behave as before (#12)
 
 ### Fixed
+- Android test mode (`AdConfig.isTestMode`) no longer replaces the app's ad request configuration. It used to set a new one with only the emulator test device, which dropped child-directed treatment, the under-age-of-consent tag and the max ad content rating that the app set before init. The emulator is now added to the existing configuration. Release builds were not affected
 - Interstitial and rewarded ads older than 1 hour are now dropped and reloaded (Android, iOS). Google pays only for valid impressions, and these formats expire after 1 hour. `hasInterstitial` / `hasRewarded` return false for an expired ad and start a reload
 - Rewarded: concurrent preloads are deduplicated, `showRewarded` starts a reload when nothing is cached, and a failed show clears the ad and reloads (Android, iOS). iOS `showRewarded` now calls `onDismissed` when the show fails, matching Android
 
