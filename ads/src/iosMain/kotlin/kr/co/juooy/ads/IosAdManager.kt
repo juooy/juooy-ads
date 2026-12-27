@@ -35,6 +35,8 @@ class IosAdManager : AdManager {
 
     private val interstitialSlot = ExpiringAdSlot<GADInterstitialAd> { currentTimeMs() }
     private var isLoadingInterstitial = false
+    private var interstitialAdsEnabled = true
+    private var interstitialLoadGeneration = 0L
     private val rewardedSlot = ExpiringAdSlot<GADRewardedAd> { currentTimeMs() }
     private var isLoadingRewarded = false
     private var isShowingFullScreen = false
@@ -132,14 +134,30 @@ class IosAdManager : AdManager {
 
     // --- Interstitial ads ---
 
+    /** Call on the main thread. Disabling discards the cached ad and invalidates pending loads. */
+    fun setInterstitialAdsEnabled(enabled: Boolean) {
+        if (interstitialAdsEnabled == enabled) return
+        interstitialAdsEnabled = enabled
+        if (!enabled) {
+            interstitialLoadGeneration++
+            interstitialSlot.clear()
+            isLoadingInterstitial = false
+        } else if (_isInitialized) {
+            preloadInterstitial()
+        }
+    }
+
     fun preloadInterstitial() {
+        if (!interstitialAdsEnabled) return
         val adUnitId = config?.interstitialAdUnitId?.takeIf { it.isNotBlank() } ?: return
         if (interstitialSlot.fresh() != null || isLoadingInterstitial) return
         isLoadingInterstitial = true
+        val generation = interstitialLoadGeneration
         GADInterstitialAd.loadWithAdUnitID(
             adUnitID = adUnitId,
             request = GADRequest()
         ) { ad, error ->
+            if (generation != interstitialLoadGeneration) return@loadWithAdUnitID
             isLoadingInterstitial = false
             if (ad != null) {
                 interstitialSlot.put(ad)
@@ -159,27 +177,28 @@ class IosAdManager : AdManager {
 
     // PlatformContext = UIViewController on iOS, so this satisfies both direct API and interface override.
     override fun showInterstitial(context: PlatformContext, onDismissed: (() -> Unit)?): Boolean {
-        if (isShowingFullScreen) return false
+        if (!interstitialAdsEnabled || isShowingFullScreen) return false
         val ad = freshInterstitial() ?: run {
             // A failed preload (e.g. offline at launch) is otherwise never retried in-process
             if (_isInitialized) preloadInterstitial()
             return false
         }
         isShowingFullScreen = true
+        val generation = interstitialLoadGeneration
         val delegate = InterstitialDelegate(
             onShown = { listener?.onAdShown(AdType.INTERSTITIAL) },
             onClicked = { listener?.onAdClicked(AdType.INTERSTITIAL) },
             onDismissed = {
                 isShowingFullScreen = false
                 activeInterstitialDelegate = null
-                interstitialSlot.clear()
+                if (generation == interstitialLoadGeneration) interstitialSlot.clear()
                 preloadInterstitial()
                 onDismissed?.invoke()
             },
             onFailed = { error ->
                 isShowingFullScreen = false
                 activeInterstitialDelegate = null
-                interstitialSlot.clear()
+                if (generation == interstitialLoadGeneration) interstitialSlot.clear()
                 preloadInterstitial()
                 listener?.onAdFailedToShow(error)
                 listener?.onAdFailed(error)

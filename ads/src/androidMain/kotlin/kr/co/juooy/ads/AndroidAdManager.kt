@@ -40,6 +40,8 @@ class AndroidAdManager : kr.co.juooy.ads.AdManager {
 
     private val interstitialSlot = ExpiringAdSlot<InterstitialAd> { System.currentTimeMillis() }
     private val isLoadingInterstitial = AtomicBoolean(false)
+    private var interstitialAdsEnabled = true
+    private var interstitialLoadGeneration = 0L
     private val rewardedSlot = ExpiringAdSlot<RewardedAd> { System.currentTimeMillis() }
     private val isLoadingRewarded = AtomicBoolean(false)
     // Application context from the last preload, so an expired ad can be replaced from hasInterstitial/hasRewarded
@@ -97,7 +99,7 @@ class AndroidAdManager : kr.co.juooy.ads.AdManager {
             listener?.onAdLoaded(AdType.BANNER)
             readyGate.open()
             weakActivity.get()?.let { act ->
-                preloadInterstitial(act.applicationContext)
+                act.runOnUiThread { preloadInterstitial(act.applicationContext) }
                 preloadRewarded(act.applicationContext)
             }
         }
@@ -132,20 +134,37 @@ class AndroidAdManager : kr.co.juooy.ads.AdManager {
 
     // --- Interstitial ads ---
 
+    /** Call on the main thread. Disabling discards the cached ad and invalidates pending loads. */
+    fun setInterstitialAdsEnabled(enabled: Boolean) {
+        if (interstitialAdsEnabled == enabled) return
+        interstitialAdsEnabled = enabled
+        if (!enabled) {
+            interstitialLoadGeneration++
+            interstitialSlot.clear()
+            isLoadingInterstitial.set(false)
+        } else if (initialized.get()) {
+            preloadContext?.let(::preloadInterstitial)
+        }
+    }
+
     fun preloadInterstitial(context: Context) {
         val adUnitId = config?.interstitialAdUnitId?.takeIf { it.isNotBlank() } ?: return
         preloadContext = context.applicationContext
+        if (!interstitialAdsEnabled) return
         if (interstitialSlot.fresh() != null || isLoadingInterstitial.getAndSet(true)) return
+        val generation = interstitialLoadGeneration
         InterstitialAd.load(
             context, adUnitId, AdRequest.Builder().build(),
             object : InterstitialAdLoadCallback() {
                 override fun onAdLoaded(ad: InterstitialAd) {
+                    if (generation != interstitialLoadGeneration) return
                     isLoadingInterstitial.set(false)
                     interstitialSlot.put(ad)
                     listener?.onAdLoaded(AdType.INTERSTITIAL)
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
+                    if (generation != interstitialLoadGeneration) return
                     isLoadingInterstitial.set(false)
                     Log.e(TAG, "Interstitial failed to load: ${error.message}")
                     listener?.onAdFailed(kr.co.juooy.ads.AdError(error.code, error.message, AdType.INTERSTITIAL))
@@ -161,13 +180,14 @@ class AndroidAdManager : kr.co.juooy.ads.AdManager {
 
     // PlatformContext = Activity on Android, so this satisfies both the direct API and the interface override.
     override fun showInterstitial(context: PlatformContext, onDismissed: (() -> Unit)?): Boolean {
-        if (context.isFinishing || context.isDestroyed) return false
+        if (!interstitialAdsEnabled || context.isFinishing || context.isDestroyed) return false
         val ad = freshInterstitial() ?: run {
             // A failed preload (e.g. offline at launch) is otherwise never retried in-process
             if (initialized.get()) preloadInterstitial(context.applicationContext)
             return false
         }
         val appContext = context.applicationContext
+        val generation = interstitialLoadGeneration
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdShowedFullScreenContent() {
                 listener?.onAdShown(AdType.INTERSTITIAL)
@@ -178,13 +198,13 @@ class AndroidAdManager : kr.co.juooy.ads.AdManager {
             }
 
             override fun onAdDismissedFullScreenContent() {
-                interstitialSlot.clear()
+                if (generation == interstitialLoadGeneration) interstitialSlot.clear()
                 preloadInterstitial(appContext)
                 onDismissed?.invoke()
             }
 
             override fun onAdFailedToShowFullScreenContent(error: AdError) {
-                interstitialSlot.clear()
+                if (generation == interstitialLoadGeneration) interstitialSlot.clear()
                 preloadInterstitial(appContext)
                 val adError = kr.co.juooy.ads.AdError(error.code, error.message, AdType.INTERSTITIAL)
                 listener?.onAdFailedToShow(adError)
